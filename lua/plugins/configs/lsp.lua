@@ -1,4 +1,4 @@
-local lspconfig = require("lspconfig")
+-- Neovim 0.11+ 的 LSP 配置（完全使用新 API，不依赖 lspconfig）
 local capabilities = require("cmp_nvim_lsp").default_capabilities()
 
 -- 为 LSP 添加快捷键
@@ -6,6 +6,8 @@ vim.api.nvim_create_autocmd("LspAttach", {
     group = vim.api.nvim_create_augroup("UserLspConfig", {}),
     callback = function(ev)
         local opts = { buffer = ev.buf }
+        
+        -- 常用 LSP 快捷键
         vim.keymap.set("n", "gd", vim.lsp.buf.definition, opts)
         vim.keymap.set("n", "K", vim.lsp.buf.hover, opts)
         vim.keymap.set("n", "gi", vim.lsp.buf.implementation, opts)
@@ -15,29 +17,19 @@ vim.api.nvim_create_autocmd("LspAttach", {
         vim.keymap.set("n", "[d", vim.diagnostic.goto_prev, opts)
         vim.keymap.set("n", "]d", vim.diagnostic.goto_next, opts)
         vim.keymap.set("n", "<leader>e", vim.diagnostic.open_float, opts)
+        
+        -- 显示 LSP 状态
+        vim.keymap.set("n", "<leader>li", ":LspInfo<CR>", opts)
     end,
 })
 
--- 配置各个语言的 LSP
-local servers = {
-    "terraformls",
-    "yamlls",
-    "bashls",
-    "pyright",
-    "gopls",
-    "jsonls",
-    "lua_ls",
-    "dockerls",
-}
+-- 定义基础 LSP 配置（所有 server 共享）
+vim.lsp.config("*", {
+    capabilities = capabilities,
+})
 
-for _, server in ipairs(servers) do
-    lspconfig[server].setup({
-        capabilities = capabilities,
-    })
-end
-
--- YAML 的特殊配置（支持 Kubernetes）
-lspconfig.yamlls.setup({
+-- YAML 特殊配置
+vim.lsp.config("yamlls", {
     capabilities = capabilities,
     settings = {
         yaml = {
@@ -51,3 +43,24 @@ lspconfig.yamlls.setup({
         },
     },
 })
+
+-- 启用各个语言的 LSP
+-- 这些 server 需要通过 mason 安装
+local servers = {
+    "terraformls",
+    "yamlls",      -- 会使用上面定义的配置
+    "bashls",
+    "pyright",
+    "gopls",
+    "jsonls",
+    "lua_ls",
+    "dockerls",
+}
+
+-- 启用所有 server
+for _, server in ipairs(servers) do
+    vim.lsp.enable(server)
+end
+
+-- 返回空表，因为这是配置文件
+return {}
