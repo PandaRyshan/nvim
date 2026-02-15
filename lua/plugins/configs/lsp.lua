@@ -21,6 +21,22 @@ vim.api.nvim_create_autocmd("LspAttach", {
         -- 显示 LSP 状态
         vim.keymap.set("n", "<leader>li", ":LspInfo<CR>", opts)
     end,
+
+    -- 让 Ruff 和 Pyright 各司其职
+    group = vim.api.nvim_create_augroup('lsp_attach_disable_ruff_hover', { clear = true }),
+    callback = function(args)
+        local client = vim.lsp.get_client_by_id(args.data.client_id)
+        if client == nil then return end
+        
+        if client.name == 'ruff' then
+            -- 禁用 Ruff 的悬停功能，让 Pyright 负责
+            client.server_capabilities.hoverProvider = false
+        elseif client.name == 'basedpyright' then
+            -- 禁用 Pyright 的格式化、导入组织功能，让 Ruff 负责
+            client.server_capabilities.documentFormattingProvider = false
+            client.server_capabilities.documentRangeFormattingProvider = false
+        end
+    end,
 })
 
 -- 定义基础 LSP 配置（所有 server 共享）
@@ -51,10 +67,11 @@ local servers = {
     "yamlls",      -- 会使用上面定义的配置
     "bashls",
     "basedpyright",
+    "ruff",
     "gopls",
     "jsonls",
     "lua_ls",
-    "dockerls",
+    "dockerls"
 }
 
 -- 启用所有 server

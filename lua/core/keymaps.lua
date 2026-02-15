@@ -36,3 +36,10 @@ map("v", "K", ":m '<-2<CR>gv=gv", opts)
 map({ "n", "v" }, "<leader>y", '"+y', opts)
 map({ "n", "v" }, "<leader>Y", '"+Y', opts)
 map({ "n", "v" }, "<leader>p", '"+p', opts)
+
+-- 查看 lsp warning
+map("n", "<leader>E", vim.diagnostic.open_float, {
+    noremap = true,
+    silent = true,
+    desc = "Show diagnostic"  -- 添加 desc
+})
