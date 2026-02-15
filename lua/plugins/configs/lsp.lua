@@ -50,7 +50,7 @@ local servers = {
     "terraformls",
     "yamlls",      -- 会使用上面定义的配置
     "bashls",
-    "pyright",
+    "basedpyright",
     "gopls",
     "jsonls",
     "lua_ls",
@@ -64,3 +64,4 @@ end
 
 -- 返回空表，因为这是配置文件
 return {}
+
