@@ -52,6 +52,16 @@ opt.fileformats = "unix,dos,mac"     -- 支持的文件格式列表
 -- 历史记录
 opt.history = 1000                    -- 命令历史记录数量
 
+opt.sessionoptions = "blank,buffers,curdir,folds,help,tabpages,winsize,resize,winpos"
+
 -- 语法高亮
 vim.cmd("syntax enable")
 vim.cmd("filetype plugin indent on")   -- 启用文件类型检测
+
+-- 会话和标记保存设置
+-- '100 : 保存最近 100 个文件的标记
+-- <50  : 保存最多 50 行的寄存器内容
+-- s10  : 保存最多 10KB 的寄存器内容
+-- h    : 禁用搜索历史高亮（可选，如果你不需要）
+-- /    : 保存搜索历史（可选）
+vim.opt.shada = "'100,<50,s10,h,/100"

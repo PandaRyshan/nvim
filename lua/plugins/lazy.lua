@@ -22,6 +22,38 @@ require("lazy").setup({
         priority = 1000
     },
     {
+        "AstroNvim/astrotheme",
+        lazy = false,
+        priority = 1000,
+        config = function()
+            -- 完整的配置选项
+            require("astrotheme").setup({
+                palette = "astrodark",        -- 默认调色板: astrodark, astrolight, astromars
+                background = {                 -- 根据 vim.background 自动切换
+                    light = "astrolight",
+                    dark = "astrodark",
+                },
+                style = {
+                    transparent = false,       -- 背景透明
+                    inactive = true,           -- 非活动窗口着色
+                    float = true,              -- 浮动窗口背景
+                    neotree = true,            -- 文件树背景
+                    border = true,              -- 边框颜色
+                    title_invert = true,        -- 标题文本与背景反转
+                    italic_comments = true,     -- 注释斜体
+                    simple_syntax_colors = true,-- 简化语法颜色
+                },
+                termguicolors = true,           -- 启用真彩色
+                terminal_colors = true,         -- 设置终端颜色
+                plugin_default = "auto",         -- 自动为已安装插件加载高亮
+                -- 如果需要，可以在这里自定义调色板或高亮组
+            })
+            
+            -- 最后应用主题
+            vim.cmd.colorscheme("astrodark")
+        end,
+    },
+    {
         "projekt0n/github-nvim-theme",
         name = "github-theme",
         lazy = true,        -- 主题必须在启动时加载
@@ -140,7 +172,9 @@ require("lazy").setup({
     -- 模糊搜索
     {
         "nvim-telescope/telescope.nvim",
-        tag = "0.1.8",
+        -- 跟随 master：0.1.x / tag 0.1.8 已不再维护，其预览 TS 高亮依赖旧版
+        -- nvim-treesitter 内部 API（parsers.ft_to_lang），与新版不兼容而报错；
+        -- master 改用 Neovim 核心 API，需要 Neovim >= 0.11.7
         dependencies = { "nvim-lua/plenary.nvim" },
         cmd = "Telescope",
         keys = {
@@ -149,7 +183,12 @@ require("lazy").setup({
             { "<leader>fb", "<cmd>Telescope buffers<CR>", desc = "Buffers" },
             { "<leader>fh", "<cmd>Telescope help_tags<CR>", desc = "Help tags" },
             { "<leader>fr", "<cmd>Telescope oldfiles<CR>", desc = "Recent files" },
+            { "<leader>fs", "<cmd>Telescope grep_string<CR>", desc = "Search cursor word" },
         },
+        -- 加载全局配置（file_ignore_patterns 等）；按键统一由上方 keys 管理
+        config = function()
+            require("plugins.configs.telescope")
+        end,
     },
 
     -- 语法高亮增强 (使用新版本API)
@@ -256,20 +295,36 @@ require("lazy").setup({
         config = function()
             require("toggleterm").setup({
                 size = 20,
-                open_mapping = [[<leader>t]],
+                open_mapping = [[<leader>t]],  -- 改用字符串格式，不限制模式
+                insert_mappings = false,       -- 添加这行！禁用 Insert 模式
                 direction = "float",
                 float_opts = {
                     border = "curved",
                 },
+                start_in_insert = true,
+                persist_size = true,
+                hide_numbers = true,
+                shade_filetypes = {},
+                shade_terminals = true,
+                shading_factor = 2,
             })
             
             -- 终端快捷键
             function _G.set_terminal_keymaps()
                 local opts = { buffer = 0 }
-                vim.keymap.set('t', '<esc>', [[<C-\><C-n>]], opts)
                 vim.keymap.set('t', 'jk', [[<C-\><C-n>]], opts)
+                vim.keymap.set('t', '<C-h>', [[<Cmd>wincmd h<CR>]], opts)
+                vim.keymap.set('t', '<C-j>', [[<Cmd>wincmd j<CR>]], opts)
+                vim.keymap.set('t', '<C-k>', [[<Cmd>wincmd k<CR>]], opts)
+                vim.keymap.set('t', '<C-l>', [[<Cmd>wincmd l<CR>]], opts)
             end
-            vim.cmd('autocmd! TermOpen term://* lua set_terminal_keymaps()')
+            
+            vim.api.nvim_create_autocmd("TermOpen", {
+                pattern = "term://*",
+                callback = function()
+                    set_terminal_keymaps()
+                end,
+            })
         end,
     },
 
@@ -339,18 +394,37 @@ require("lazy").setup({
     
     -- Rust 增强
     {
-        "simrat39/rust-tools.nvim",
-        ft = { "rust" },
-        dependencies = { "neovim/nvim-lspconfig" },
+        "mrcjkb/rustaceanvim",
+        version = "^9",  -- 使用稳定的 v9 版本（上游 README 推荐写法；^5 已严重落后）
+        lazy = false,    -- 插件自带懒加载（ft 已无意义，去除）
         config = function()
-            local rt = require("rust-tools")
-            rt.setup({
-                server = {
-                    on_attach = function(_, bufnr)
-                        vim.keymap.set("n", "<leader>rr", rt.runnables.runnables, { buffer = bufnr, desc = "运行" })
-                    end,
+            vim.g.rustaceanvim = {
+                -- 插件配置
+                tools = {
+                    float_win_config = {
+                        border = "rounded",
+                    },
                 },
-            })
+                -- LSP 配置
+                server = {
+                    on_attach = function(client, bufnr)
+                        -- 这里可以添加 rust 专用的快捷键
+                        local opts = { buffer = bufnr, noremap = true, silent = true }
+                        
+                        -- 运行测试（v9 起 :RustLsp test 由 testables 取代）
+                        vim.keymap.set("n", "<leader>rt", ":RustLsp testables<CR>", opts)
+                        -- 调试
+                        vim.keymap.set("n", "<leader>rd", ":RustLsp debug<CR>", opts)
+                        -- 解释错误
+                        vim.keymap.set("n", "<leader>re", ":RustLsp explainError<CR>", opts)
+                    end,
+                    default_settings = {
+                        ["rust-analyzer"] = {
+                            checkOnSave = true,  -- 保存时检查
+                        },
+                    },
+                },
+            }
         end,
     },
     
@@ -422,5 +496,80 @@ require("lazy").setup({
                 },
             })
         end,
+    },
+
+    -- AI 辅助（需要配置 API key）
+    {
+        "yetone/avante.nvim",
+        event = "VeryLazy",
+        version = false, -- 永远拉取最新版
+        opts = {
+            provider = "deepseek",
+            providers = {
+                openai = {
+                    endpoint = "https://api.openai.com/v1",
+                    model = "gpt-4o",  -- 或者 gpt-4-turbo, gpt-3.5-turbo
+                    timeout = 30000,    -- 超时时间（毫秒）
+                    api_key = os.getenv("OPENAI_API_KEY"), -- 环境变量中要设置 api key
+                    extra_request_body = {
+                        temperature = 0,
+                        max_completion_tokens = 8192
+                    }
+                },
+                deepseek = {
+                    __inherited_from = "openai",
+                    endpoint = "https://api.deepseek.com",
+                    api_key_name = "DEEPSEEK_API_KEY",
+                    model = "deepseek-chat",
+                    extra_request_body = {
+                        max_completion_tokens = 8192
+                    }
+                }
+            },
+            mappings = {
+                sidebar = {
+                    apply_all = "A",
+                    apply_cursor = "a",
+                    switch_windows = "<Tab>",
+                    reverse_switch_windows = "<S-Tab>",
+                },
+            },
+            behaviour = {
+                auto_suggestions = false,  -- 实验性功能，默认关闭
+                auto_set_keymaps = true,
+                auto_apply_diff_after_generation = false,
+            },
+        },
+        -- 需要编译二进制文件
+        build = "make",
+        dependencies = {
+            "nvim-treesitter/nvim-treesitter",
+            "stevearc/dressing.nvim",
+            "nvim-lua/plenary.nvim",
+            "MunifTanjim/nui.nvim",
+            "nvim-tree/nvim-web-devicons",  -- 可选，图标支持
+            -- 支持图片粘贴（可选）
+            {
+                "HakonHarnes/img-clip.nvim",
+                event = "VeryLazy",
+                opts = {
+                    default = {
+                        embed_image_as_base64 = false,
+                        prompt_for_file_name = false,
+                        drag_and_drop = {
+                            insert_mode = true,
+                        },
+                    },
+                },
+            },
+            -- 让 AI 聊天窗口支持 Markdown 渲染
+            {
+                'MeanderingProgrammer/render-markdown.nvim',
+                opts = {
+                    file_types = { "markdown", "Avante" },
+                },
+                ft = { "markdown", "Avante" },
+            },
+        },
     },
 })

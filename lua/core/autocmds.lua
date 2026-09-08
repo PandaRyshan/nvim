@@ -4,6 +4,7 @@ local autocmd = vim.api.nvim_create_autocmd
 
 -- 创建用户自动命令组
 local vimrc_group = augroup("MyVimrc", { clear = true })
+local autocmd_group = vim.api.nvim_create_augroup("UserAutoCmds", { clear = true })
 
 -- 1. 你的行号自动切换功能（升级版）
 autocmd({ "BufEnter", "FocusGained", "InsertLeave", "WinEnter" }, {
@@ -25,13 +26,18 @@ autocmd({ "BufLeave", "FocusLost", "InsertEnter", "WinLeave" }, {
 })
 
 -- 2. 你的记住上次编辑位置功能
-autocmd("BufReadPost", {
-    group = vimrc_group,
+vim.api.nvim_create_autocmd("BufReadPost", {
+    group = autocmd_group,
     callback = function()
+        -- 获取最后一次跳转的位置标记 (")
         local mark = vim.api.nvim_buf_get_mark(0, '"')
-        local lcount = vim.api.nvim_buf_line_count(0)
-        if mark[1] > 0 and mark[1] <= lcount then
-            pcall(vim.api.nvim_win_set_cursor, 0, mark)
+        local lnum = mark[1]
+        local col = mark[2]
+
+        -- 检查行号是否有效（大于1且不超过文件总行数）
+        if lnum > 1 and lnum <= vim.api.nvim_buf_line_count(0) then
+            -- 使用 pcall 安全地跳转，防止某些情况下出错
+            pcall(vim.api.nvim_win_set_cursor, 0, { lnum, col })
         end
     end,
 })
@@ -72,3 +78,4 @@ autocmd("BufNewFile", {
         vim.api.nvim_win_set_cursor(0, { #lines + 1, 0 })
     end,
 })
+
